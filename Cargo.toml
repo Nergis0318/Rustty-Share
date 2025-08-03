@@ -4,11 +4,11 @@ version = "1.0.0"
 edition = "2024"
 authors = ["Nergis"]
 description = "Rustty-Share - Rust Share TTY Server"
-documentation = "https://github.com/DevNergis/rustty-share/blob/master/README.md"
+documentation = "https://github.com/DevNergis/Rustty-Share/blob/master/README.md"
 license-file = "LICENSE"
 readme = "README.md"
 keywords = ["tty", "terminal", "iroh", "dumbpipe", "rutty"]
-repository = "https://github.com/DevNergis/rustty-share"
+repository = "https://github.com/DevNergis/Rustty-Share"
 
 [profile.release]
 lto = "fat"
