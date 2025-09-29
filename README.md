@@ -5,7 +5,7 @@ Rustty-Share는 Rust로 작성된 TTY(터미널) 공유 서버 및 클라이언�
 ## 특징
 
 - 🖥️ **터미널 공유**: 실시간으로 터미널 세션을 여러 사용자와 공유
-- 🔒 **보안 연결**: WebSocket을 통한 안전한 연결 (wss:// 지원)
+- 🔒 **보안 연결**: Dumbpipe 터널에 의해 암호화된 통신 (로컬 WebSocket은 ws:// 사용)
 - 🌐 **터널링**: Dumbpipe를 통한 쉬운 터널링 및 공유
 - ⚡ **비동기 처리**: Tokio 기반의 고성능 비동기 처리
 - 🎯 **유연한 설정**: 다양한 명령어와 인수 지원
@@ -30,7 +30,7 @@ cargo build --release
 
 ### 서버 모드 (기본)
 
-기본적으로 bash 셸을 공유하는 서버를 시작합니다:
+기본적으로 bash 셸을 공유하는 서버를 시작합니다. 서버 실행 시 Dumbpipe 터널이 자동으로 생성되며 공유용 티켓이 로그에 표시됩니다:
 
 ```bash
 rustty-share
@@ -54,42 +54,26 @@ rustty-share ls -la /home
 rustty-share -w
 ```
 
-Dumbpipe 터널링을 활성화한 서버:
-
-```bash
-rustty-share -d
-```
-
 ### 클라이언트 모드
 
-WebSocket URL로 직접 연결:
+Dumbpipe 티켓으로 연결:
 
 ```bash
-rustty-share connect --url ws://localhost:8080
+rustty-share connect <node-ticket>
 ```
 
-IP 주소와 포트로 연결:
+로컬 리스너 주소/인터페이스 변경(기본값: 127.0.0.1, 포트는 무작위):
 
 ```bash
-rustty-share connect --address 192.168.1.100 --port 8080
+rustty-share connect <node-ticket> --local-addr 127.0.0.1:9090
 ```
 
-보안 연결 사용:
-
-```bash
-rustty-share connect --url wss://example.com:8080 --secure
-```
-
-Dumbpipe 터널을 통한 연결:
-
-```bash
-rustty-share connect --dumbpipe <node-ticket>
-```
+> 참고: 포트 번호를 지정하지 않으면 사용 가능한 포트를 49152-65535 범위에서 무작위로 선택하며, 지정한 포트가 이미 사용 중인 경우에도 다른 포트로 자동 재시도합니다.
 
 터미널 크기 지정:
 
 ```bash
-rustty-share connect --url ws://localhost:8080 --rows 24 --cols 80
+rustty-share connect <node-ticket> --rows 24 --cols 80
 ```
 
 ## 명령줄 옵션
@@ -97,18 +81,13 @@ rustty-share connect --url ws://localhost:8080 --rows 24 --cols 80
 ### 서버 옵션
 
 - `-w, --allow-write`: 클라이언트의 터미널 쓰기 권한 허용
-- `-d, --dumbpipe`: Dumbpipe 터널링 활성화 (공유 가능한 터널 URL 생성)
 
 ### 클라이언트 옵션
 
-- `-u, --url <URL>`: 서버 WebSocket URL
-- `-a, --address <IP>`: 서버 주소 (기본값: 127.0.0.1)
-- `-p, --port <PORT>`: 서버 포트 (지정하지 않으면 랜덤)
-- `-s, --secure`: 보안 WebSocket 연결 (wss://) 사용
+- `<TICKET>`: Dumbpipe 터널 티켓 (필수 positional 인수)
+- `--local-addr <ADDR>`: Dumbpipe 사용 시 로컬 바인드 인터페이스/주소 (기본값: 127.0.0.1, 포트는 무작위)
 - `--rows <ROWS>`: 터미널 행 수 (자동 감지되지 않을 때)
 - `--cols <COLS>`: 터미널 열 수 (자동 감지되지 않을 때)
-- `-d, --dumbpipe <TICKET>`: Dumbpipe 터널을 통한 연결
-- `--local-addr <ADDR>`: Dumbpipe 사용 시 로컬 바인드 주소 (기본값: 127.0.0.1:8080)
 
 ## 예제
 
@@ -121,7 +100,7 @@ rustty-share -w
 
 **클라이언트 연결:**
 ```bash
-rustty-share connect --address <서버-IP> --port <포트>
+rustty-share connect <티켓>
 ```
 
 ### 2. 특정 프로그램 공유
@@ -135,14 +114,14 @@ rustty-share htop
 
 **서버 시작 (터널 생성):**
 ```bash
-rustty-share -d -w
+rustty-share -w
 ```
 
-서버가 시작되면 공유 가능한 node ticket이 출력됩니다.
+서버가 시작되면 공유 가능한 node ticket이 자동으로 출력됩니다.
 
 **클라이언트 연결:**
 ```bash
-rustty-share connect --dumbpipe <node-ticket>
+rustty-share connect <node-ticket>
 ```
 
 ## 기술 스택

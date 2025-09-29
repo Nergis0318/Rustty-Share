@@ -21,36 +21,23 @@ pub(crate) async fn start(config: Config) {
         config.args.join(" "),
     );
 
-    // Start dumbpipe tunnel and websocket server concurrently with proper signal handling
-    if config.dumbpipe {
-        tracing::info!("🔗 Dumbpipe tunnel enabled - check logs above for connection instructions");
+    tracing::info!(
+        "🔗 Dumbpipe tunnel enabled by default - share the generated ticket to invite clients"
+    );
 
-        tokio::select! {
-            result = handle_websocket_server(listener, config.clone()) => {
-                if let Err(e) = result {
-                    tracing::error!("WebSocket server error: {}", e);
-                }
-            }
-            result = dumbpipe::start_tunnel(addr) => {
-                if let Err(e) = result {
-                    tracing::error!("Dumbpipe tunnel error: {}", e);
-                }
-            }
-            _ = tokio::signal::ctrl_c() => {
-                tracing::info!("Received Ctrl+C, shutting down...");
+    tokio::select! {
+        result = handle_websocket_server(listener, config.clone()) => {
+            if let Err(e) = result {
+                tracing::error!("WebSocket server error: {}", e);
             }
         }
-    } else {
-        // Run just the websocket server with signal handling
-        tokio::select! {
-            result = handle_websocket_server(listener, config) => {
-                if let Err(e) = result {
-                    tracing::error!("WebSocket server error: {}", e);
-                }
+        result = dumbpipe::start_tunnel(addr) => {
+            if let Err(e) = result {
+                tracing::error!("Dumbpipe tunnel error: {}", e);
             }
-            _ = tokio::signal::ctrl_c() => {
-                tracing::info!("Received Ctrl+C, shutting down...");
-            }
+        }
+        _ = tokio::signal::ctrl_c() => {
+            tracing::info!("Received Ctrl+C, shutting down...");
         }
     }
 }

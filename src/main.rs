@@ -34,10 +34,6 @@ pub struct Config {
     /// Allow writing to the command (only for server mode)
     #[arg(short = 'w', long, help = "Allow writing to the command (server mode)")]
     pub allow_write: bool,
-
-    /// Enable dumbpipe tunneling (only for server mode)
-    #[arg(short, long, help = "Enable dumbpipe tunneling (server mode)")]
-    pub dumbpipe: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -64,15 +60,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match args.command {
         Some(Commands::Connect { config }) => {
             // Client mode
-            match config.dumbpipe.clone() {
-                Some(ticket) => {
-                    let local_addr = config.local_addr.clone();
-                    client::dumbpipe::connect_via_dumbpipe(&ticket, &local_addr, config).await?;
-                }
-                None => {
-                    client::client::connect(config).await?;
-                }
-            }
+            client::dumbpipe::connect_via_dumbpipe(config).await?;
         }
         None => {
             // Server mode (default)
@@ -80,7 +68,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 command: args.server_command,
                 args: args.args,
                 allow_write: args.allow_write,
-                dumbpipe: args.dumbpipe,
             };
             server::server::start(server_config).await;
         }

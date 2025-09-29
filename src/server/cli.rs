@@ -14,8 +14,4 @@ pub struct Config {
     /// Allow writing to the command
     #[arg(short = 'w', long)]
     pub allow_write: bool,
-
-    /// Enable dumbpipe tunneling (creates a shareable tunnel URL)
-    #[arg(short, long)]
-    pub dumbpipe: bool,
 }

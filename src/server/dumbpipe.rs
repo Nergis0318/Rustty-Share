@@ -30,7 +30,7 @@ async fn run_listen_tcp(local_addr: SocketAddr) -> Result<(), Box<dyn std::error
 
     // Print the ticket information
     info!("🌐 TUNNEL READY! Share this command:");
-    info!("rustty-share connect -d {}", ticket);
+    info!("rustty-share connect {}", ticket);
     info!("Anyone can run this command to access your server!");
     info!("Forwarding incoming requests to '{}'.", local_addr);
 

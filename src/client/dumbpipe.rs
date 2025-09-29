@@ -1,27 +1,24 @@
 use crate::client::{cli::Config, client};
 use dumbpipe::NodeTicket;
 use iroh::{Endpoint, SecretKey};
-use std::net::SocketAddr;
+use rand::Rng;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tracing::{debug, error, info, warn};
 
 /// Connect directly via dumbpipe tunnel and start terminal session
-pub async fn connect_via_dumbpipe(
-    ticket: &str,
-    local_addr: &str,
-    config: Config,
-) -> Result<(), Box<dyn std::error::Error>> {
+pub async fn connect_via_dumbpipe(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     info!("Connecting via dumbpipe tunnel");
-    info!("Ticket: {}", ticket);
-    info!("Local address: {}", local_addr);
+    info!("Ticket: {}", config.dumbpipe);
+    info!("Requested local address: {}", config.local_addr);
 
     // Parse the ticket
-    let ticket: NodeTicket = ticket.parse()?;
+    let ticket: NodeTicket = config.dumbpipe.parse()?;
     info!("Parsed ticket for node: {}", ticket.node_addr().node_id);
 
     // Parse local address
-    let local_addr: SocketAddr = local_addr.parse()?;
+    let listen_addr = parse_or_default_local_addr(&config.local_addr)?;
 
     // Create endpoint
     let secret_key = SecretKey::generate(&mut rand::thread_rng());
@@ -32,8 +29,8 @@ pub async fn connect_via_dumbpipe(
         .await?;
 
     // Create a TCP listener on the local address
-    let listener = TcpListener::bind(local_addr).await?;
-    info!("Local TCP server listening on: {}", local_addr);
+    let (listener, bound_local_addr) = bind_random_local_listener(listen_addr).await?;
+    info!("Local TCP server listening on: {}", bound_local_addr);
 
     // Start the proxy server in the background
     let endpoint_clone = endpoint.clone();
@@ -65,15 +62,88 @@ pub async fn connect_via_dumbpipe(
 
     // Now connect directly to the local proxy
     info!("Starting terminal session through dumbpipe tunnel");
-    let mut tunnel_config = config.clone();
-    tunnel_config.address = "127.0.0.1".parse().unwrap();
-    tunnel_config.port = Some(local_addr.port());
-    tunnel_config.url = None; // Clear any existing URL to use address/port
-    tunnel_config.secure = false; // Local connection doesn't need SSL
+    let mut tunnel_config = config;
+    let loopback_addr =
+        SocketAddr::new(loopback_for(bound_local_addr.ip()), bound_local_addr.port());
+    tunnel_config.local_addr = loopback_addr.to_string();
 
     client::connect(tunnel_config).await?;
 
     Ok(())
+}
+
+fn parse_or_default_local_addr(addr: &str) -> Result<SocketAddr, Box<dyn std::error::Error>> {
+    match addr.parse::<SocketAddr>() {
+        Ok(socket_addr) => Ok(socket_addr),
+        Err(_) => {
+            let ip = match addr.parse::<IpAddr>() {
+                Ok(ip) => ip,
+                Err(_) => IpAddr::V4(Ipv4Addr::LOCALHOST),
+            };
+            Ok(SocketAddr::new(ip, 0))
+        }
+    }
+}
+
+async fn bind_random_local_listener(
+    preferred_addr: SocketAddr,
+) -> Result<(TcpListener, SocketAddr), Box<dyn std::error::Error>> {
+    if preferred_addr.port() != 0 {
+        match TcpListener::bind(preferred_addr).await {
+            Ok(listener) => {
+                let addr = listener.local_addr()?;
+                return Ok((listener, addr));
+            }
+            Err(e) => {
+                warn!(
+                    "Failed to bind to preferred address {}: {}",
+                    preferred_addr, e
+                );
+            }
+        }
+    }
+
+    const MAX_ATTEMPTS: usize = 10;
+    let ip = preferred_addr.ip();
+    let mut rng = rand::thread_rng();
+    let mut attempted_ports = std::collections::HashSet::new();
+
+    for attempt in 1..=MAX_ATTEMPTS {
+        let port = loop {
+            let candidate = rng.gen_range(49152..=65535);
+            if attempted_ports.insert(candidate) {
+                break candidate;
+            }
+        };
+
+        let candidate_addr = SocketAddr::new(ip, port);
+        match TcpListener::bind(candidate_addr).await {
+            Ok(listener) => {
+                let addr = listener.local_addr()?;
+                debug!(
+                    "Successfully bound dumbpipe local listener on {} after {} attempts",
+                    addr, attempt
+                );
+                return Ok((listener, addr));
+            }
+            Err(e) => {
+                debug!(
+                    "Failed to bind dumbpipe local listener on {}: {} (attempt {}/{})",
+                    candidate_addr, e, attempt, MAX_ATTEMPTS
+                );
+            }
+        }
+    }
+
+    Err("Unable to bind to any random local port for dumbpipe listener".into())
+}
+
+fn loopback_for(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V4(addr) if addr.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(addr) if addr.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
+        other => other,
+    }
 }
 
 async fn handle_tcp_connection(
