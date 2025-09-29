@@ -4,10 +4,10 @@ use crossterm::{
     },
     execute,
     terminal::{
-        disable_raw_mode, enable_raw_mode, size, EnterAlternateScreen, LeaveAlternateScreen,
+        EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode, size,
     },
 };
-use std::io::{self, stdout, Write};
+use std::io::{self, Write, stdout};
 use tokio::sync::mpsc;
 use tracing::{debug, warn};
 

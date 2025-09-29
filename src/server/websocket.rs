@@ -1,10 +1,10 @@
 use std::{borrow::Cow, net::SocketAddr, sync::Arc};
 
-use futures_util::{stream::SplitSink, SinkExt, StreamExt};
+use futures_util::{SinkExt, StreamExt, stream::SplitSink};
 use tokio::{io::AsyncWriteExt, net::TcpStream, sync::Notify};
 use tokio_tungstenite::{
-    tungstenite::{protocol::CloseFrame, Message},
     WebSocketStream,
+    tungstenite::{Message, protocol::CloseFrame},
 };
 use tracing::{debug, error, info, trace, warn};
 
